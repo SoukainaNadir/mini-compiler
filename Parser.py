@@ -31,115 +31,82 @@ class Parser:
         self.stack.append(ast)
 
     def parse(self):
-        return self.parseAssignment()
+        result = self.parseEquation()  
+        return result
     
-    def parseAssignment(self):
-        """Parse les affectations (y = ...)"""
-        node = self.parseExpression()
+    def parseEquation(self): 
+        self.parseExpression()
         
         if self.hasNext() and self.current()['symbol'] == '=':
-            op = self.current()
-            self.ignore()
-            right = self.parseExpression()
-            
-            return {
-                'type': 'assignment',
-                'op': '=',
-                'left': node,   
-                'right': right 
-            }
+            op = self.current()['symbol']
+            self.consume({'type': 'equation', 'op': op}) 
+            self.parseExpression()
+            self.aggregate()
         
-        return node
+        return self.stack.pop()
     
     def parseExpression(self):
-        """Parse les additions et soustractions"""
-        left = self.parseTerm()
+        self.parseTerm()
         
         while self.hasNext() and self.current()['symbol'] in ['+', '-']:
             op = self.current()['symbol']
-            self.ignore()
-            right = self.parseTerm()
-            left = {
-                'type': 'binop',
-                'op': op,
-                'left': left,
-                'right': right
-            }
-        
-        return left
+            self.consume({'type': 'binop', 'op': op})
+            self.parseTerm()
+            self.aggregate()
     
     def parseTerm(self):
-        """Parse les multiplications, divisions et modulo"""
-        left = self.parsePower()
+        self.parsePower()
         
         while self.hasNext() and self.current()['symbol'] in ['*', '/', '%']:
             op = self.current()['symbol']
-            self.ignore()
-            right = self.parsePower()
-            left = {
-                'type': 'binop',
-                'op': op,
-                'left': left,
-                'right': right
-            }
-        
-        return left
+            self.consume({'type': 'binop', 'op': op})
+            self.parsePower()
+            self.aggregate()
     
     def parsePower(self):
-        """Parse les puissances"""
-        left = self.parseUnary()
+        self.parseUnary()
         
         if self.hasNext() and self.current()['symbol'] == '^':
             op = self.current()['symbol']
-            self.ignore()
-            right = self.parsePower()  
-            return {
-                'type': 'binop',
-                'op': op,
-                'left': left,
-                'right': right
-            }
-        
-        return left
+            self.consume({'type': 'binop', 'op': op})
+            self.parsePower()
+            self.aggregate()
     
     def parseUnary(self):
-        """Parse les opérateurs unaires (-, +)"""
         if self.hasNext() and self.current()['symbol'] in ['+', '-']:
             op = self.current()['symbol']
-            self.ignore()
-            operand = self.parseUnary()
-            return {
-                'type': 'unary',
-                'op': op,
-                'operand': operand
-            }
-        
-        return self.parsePrimary()
+            self.consume({'type': 'unary', 'op': op})
+            self.parseUnary()
+            
+            operand = self.stack.pop()
+            unary_node = self.stack.pop()
+            unary_node['operand'] = operand
+            self.stack.append(unary_node)
+        else:
+            self.parsePrimary()
     
     def parsePrimary(self):
-        """Parse les éléments de base (nombres, variables, parenthèses)"""
         token = self.current()
         
         if token['type'] == Type.NUMBER:
-            self.ignore()
-            return {
+            self.stack.append({
                 'type': 'number',
                 'value': float(token['symbol'])
-            }
+            })
+            self.ignore()
         
         elif token['type'] == Type.IDENT:
-            self.ignore()
-            return {
+            self.stack.append({
                 'type': 'variable',
                 'name': token['symbol']
-            }
+            })
+            self.ignore()
         
         elif token['type'] == Type.SYMBOL and token['symbol'] == '(':
             self.ignore() 
-            expr = self.parseExpression()
+            self.parseExpression()
             if self.hasNext() and self.current()['symbol'] == ')':
                 self.ignore()
-            return expr
         
         else:
             raise Exception(f"Token inattendu: {token}")

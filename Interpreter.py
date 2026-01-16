@@ -5,8 +5,7 @@ class Interpreter:
     @staticmethod
     def exec(node, x):
 
-        
-        if node['type'] == 'assignment':
+        if node['type'] == 'equation':
             return Interpreter.exec(node['right'], x)
         
         elif node['type'] == 'binop':
